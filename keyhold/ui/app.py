@@ -235,8 +235,14 @@ class MainWindow(QMainWindow):
     # -- menu actions ------------------------------------------------------
 
     def _change_password(self) -> None:
-        if self.vault and ChangePasswordDialog(self.vault, self).exec() == QDialog.Accepted:
-            self._main.set_status("Master password changed")
+        if self.vault is None:
+            return
+        dlg = ChangePasswordDialog(self.vault, self)
+        try:
+            if dlg.exec() == QDialog.Accepted:
+                self._main.set_status("Master password changed")
+        finally:
+            dlg.deleteLater()  # it holds the old and new master passwords
 
     def _switch_vault(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -249,11 +255,14 @@ class MainWindow(QMainWindow):
 
     def _edit_settings(self) -> None:
         dlg = SettingsDialog(self.settings, self)
-        if dlg.exec() == QDialog.Accepted:
-            dlg.apply_to(self.settings)
-            self._save_settings()
-            self._main.clipboard_seconds = self.settings.clipboard_seconds
-            self._reset_idle()
+        try:
+            if dlg.exec() == QDialog.Accepted:
+                dlg.apply_to(self.settings)
+                self._save_settings()
+                self._main.clipboard_seconds = self.settings.clipboard_seconds
+                self._reset_idle()
+        finally:
+            dlg.deleteLater()
 
     def _about(self) -> None:
         QMessageBox.about(

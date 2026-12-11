@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- "Show" on an entry's password now reveals the password; for entries with a
+  website it previously masked the website instead.
+- Locking now destroys the entry detail page, and closed dialogs (entry editor,
+  generator, change password, settings) are destroyed, so their secrets no
+  longer stay in memory until the app exits.
+- Creating a new key file can no longer overwrite an existing file, which would
+  have locked out every vault using it.
+
 ## [1.0.0] - 2026-10-26
 
 ### Added

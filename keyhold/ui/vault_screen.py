@@ -157,8 +157,11 @@ class EntryDialog(QDialog):
 
     def _generate(self) -> None:
         dlg = GeneratorDialog(self._clipboard, self._clipboard_seconds, picker=True, parent=self)
-        if dlg.exec() == QDialog.Accepted and dlg.value:
-            self.password.setText(dlg.value)
+        try:
+            if dlg.exec() == QDialog.Accepted and dlg.value:
+                self.password.setText(dlg.value)
+        finally:
+            dlg.deleteLater()  # don't keep generated secrets around in a hidden dialog
 
     def _save(self) -> None:
         if not self.title.text().strip():
@@ -274,6 +277,10 @@ class VaultScreen(QWidget):
         self._search.clear()
         self._list.clear()
         self._set_detail(None)
+        # Destroy the last detail page too: it holds the entry's plaintext values.
+        old = self._detail_host.takeWidget()
+        if old is not None:
+            old.deleteLater()
         self._status.setText("")
 
     def set_status(self, text: str) -> None:
@@ -343,10 +350,10 @@ class VaultScreen(QWidget):
             row.add_action("Copy", lambda: self._copy_field("username"))
             layout.addWidget(row)
         if entry.password:
-            row = _DetailRow("Password", entry.password, secret=True)
-            reveal = row.add_action("Show", lambda: reveal.setText("Hide" if row.toggle_reveal() else "Show"))
-            row.add_action("Copy", lambda: self._copy_field("password"))
-            layout.addWidget(row)
+            pw_row = _DetailRow("Password", entry.password, secret=True)
+            reveal = pw_row.add_action("Show", lambda: reveal.setText("Hide" if pw_row.toggle_reveal() else "Show"))
+            pw_row.add_action("Copy", lambda: self._copy_field("password"))
+            layout.addWidget(pw_row)
         if entry.url:
             row = _DetailRow("Website", entry.url)
             row.add_action("Open", lambda: self._open_url(entry.url))
@@ -388,25 +395,35 @@ class VaultScreen(QWidget):
         QDesktopServices.openUrl(QUrl(url))
 
     def _open_generator(self) -> None:
-        GeneratorDialog(self._clipboard, self.clipboard_seconds, parent=self).exec()
+        dlg = GeneratorDialog(self._clipboard, self.clipboard_seconds, parent=self)
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
 
     def _new_entry(self) -> None:
         if self.vault is None:
             return
         dlg = EntryDialog(self._clipboard, self.clipboard_seconds, parent=self)
-        if dlg.exec() == QDialog.Accepted:
-            if self._save(lambda: self.vault.add(Entry(**dlg.values()))):
-                self._search.clear()
-                self._refresh(self.vault.entries[-1].id)
+        try:
+            if dlg.exec() == QDialog.Accepted:
+                if self._save(lambda: self.vault.add(Entry(**dlg.values()))):
+                    self._search.clear()
+                    self._refresh(self.vault.entries[-1].id)
+        finally:
+            dlg.deleteLater()
 
     def _edit_current(self) -> None:
         entry = self._current_entry()
         if entry is None:
             return
         dlg = EntryDialog(self._clipboard, self.clipboard_seconds, entry, parent=self)
-        if dlg.exec() == QDialog.Accepted:
-            if self._save(lambda: self.vault.update(entry.id, **dlg.values())):
-                self._refresh(entry.id)
+        try:
+            if dlg.exec() == QDialog.Accepted:
+                if self._save(lambda: self.vault.update(entry.id, **dlg.values())):
+                    self._refresh(entry.id)
+        finally:
+            dlg.deleteLater()
 
     def _delete_current(self) -> None:
         entry = self._current_entry()
