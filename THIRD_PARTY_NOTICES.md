@@ -22,6 +22,16 @@ Keyhold itself is licensed under the GNU General Public License v3.0 or later
   implementation, https://github.com/trezor/python-mnemonic
 - Unmodified.
 
+### Common passwords — `keyhold/wordlists/common_passwords.txt`
+
+- Source: SecLists, `Passwords/Common-Credentials/10k-most-common.txt`,
+  https://github.com/danielmiessler/SecLists
+- SHA-256 of the source file: `68782d6a4a19a4768d5f15dd66bd534e7a33055cc755411e33f16d18c50fdcce`
+- Copyright © Daniel Miessler and SecLists contributors
+- License: MIT, https://github.com/danielmiessler/SecLists/blob/master/LICENSE
+- Changes: lower-cased and de-duplicated, keeping the original rank order.
+  Used only by the offline strength meter.
+
 ## Runtime dependencies (installed separately, not vendored)
 
 | Package  | License        | Notes                                   |

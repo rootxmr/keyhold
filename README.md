@@ -156,7 +156,7 @@ keyhold/
   generator.py         passwords, passphrases, BIP39, PINs, keys
   config.py            non-secret settings and default paths
   __main__.py          GUI launcher and `gen` CLI
-  wordlists/           EFF large wordlist, BIP39 English wordlist
+  wordlists/           EFF large wordlist, BIP39 English wordlist, common passwords
   ui/                  PySide6 (Qt) interface
 tests/                 pytest suite
 ```
