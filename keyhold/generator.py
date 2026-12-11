@@ -158,11 +158,66 @@ def generate_hex(nbytes: int = 32) -> Generated:
 # -- strength ----------------------------------------------------------------
 
 
-def estimate_entropy(password: str) -> float:
-    """Rough entropy estimate for a human-chosen password.
+# Pattern matching in the spirit of zxcvbn, kept small and dependency-free:
+# a password is split into the cheapest sequence of tokens an attacker would
+# guess (common passwords, dictionary words, years, keyboard runs, sequences,
+# repeats), with any other character costing a brute-force guess.
 
-    Character-pool based, with a penalty for repeated characters. It is an
-    upper bound at best; humans pick predictable passwords.
+_KEYBOARD_ROWS = ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", "!@#$%^&*()")
+_KEYBOARD_RUNS = frozenset(
+    run[i:j]
+    for row in _KEYBOARD_ROWS
+    for run in (row, row[::-1])
+    for i in range(len(run))
+    for j in range(i + 3, len(run) + 1)
+)
+_KEYBOARD_BITS = math.log2(sum(len(r) for r in _KEYBOARD_ROWS)) + 1  # start key + direction
+_YEAR_BITS = math.log2(200)  # 1900-2099
+# Common character substitutions, undone before dictionary lookups. "1" is
+# tried as both "i" and "l".
+_LEET = (str.maketrans("4@38!1|0$5+7", "aaebiiiosstt"), str.maketrans("4@38!1|0$5+7", "aaebilloostt"))
+
+
+def common_passwords() -> tuple[str, ...]:
+    return _wordlist("common_passwords.txt")
+
+
+@cache
+def _dictionary() -> tuple[dict[str, float], int]:
+    """Map each known word to its guessing cost in bits, and the longest word."""
+    words = frozenset(eff_words()) | frozenset(bip39_words())
+    word_bits = math.log2(len(words))
+    costs = dict.fromkeys(words, word_bits)
+    for rank, word in enumerate(common_passwords(), 1):
+        costs[word] = min(costs.get(word, math.inf), math.log2(rank + 1))
+    return costs, max(map(len, costs))
+
+
+def _class_bits(c: str) -> float:
+    if c.isdigit():
+        return math.log2(10)
+    if c.isalpha():
+        return math.log2(26)
+    return math.log2(33)
+
+
+def _case_bits(token: str) -> float:
+    upper = sum(c.isupper() for c in token)
+    if upper == 0:
+        return 0.0
+    lower = sum(c.islower() for c in token)
+    if lower == 0 or (upper == 1 and token[0].isupper()):
+        return 1.0
+    return math.log2(sum(math.comb(upper + lower, k) for k in range(1, min(upper, lower) + 1)))
+
+
+def estimate_entropy(password: str) -> float:
+    """Estimate the strength of a human-chosen password, in bits.
+
+    Finds the cheapest way to build the password from common passwords,
+    dictionary words, years, keyboard runs, sequences and repeats, charging
+    a brute-force guess for every other character. Like any estimator it can
+    only catch the patterns it knows; it errs on the side of a lower score.
     """
     if not password:
         return 0.0
@@ -177,9 +232,51 @@ def estimate_entropy(password: str) -> float:
         pool += 33
     if any(ord(c) > 127 for c in password):
         pool += 100
-    unique = len(set(password))
-    effective_length = min(len(password), unique * 2)
-    return effective_length * math.log2(max(pool, 2))
+    char_bits = math.log2(max(pool, 2))
+
+    words, longest = _dictionary()
+    n = len(password)
+    lower = password.lower()
+    # Each spelling, with a prefix count of substituted characters (~1 bit each).
+    spellings = []
+    for text in (lower, *(lower.translate(t) for t in _LEET)):
+        subs = [0]
+        for a, b in zip(lower, text, strict=True):
+            subs.append(subs[-1] + (a != b))
+        if text == lower or subs[-1]:
+            spellings.append((text, subs))
+    # Ends of repeat runs ("aaaa") and sequences ("abcd", "4321") from each position.
+    repeat_end, seq_end = [n] * n, [n] * n
+    for i in range(n - 2, -1, -1):
+        repeat_end[i] = repeat_end[i + 1] if lower[i] == lower[i + 1] else i + 1
+        step = ord(lower[i + 1]) - ord(lower[i])
+        if step not in (1, -1) or not (lower[i] + lower[i + 1]).isalnum():
+            seq_end[i] = i + 1
+        elif i + 2 < n and ord(lower[i + 2]) - ord(lower[i + 1]) == step:
+            seq_end[i] = seq_end[i + 1]
+        else:
+            seq_end[i] = i + 2
+
+    best = [0.0] + [math.inf] * n  # best[i]: cheapest cost of password[:i]
+    for i in range(n):
+        here = best[i]
+        best[i + 1] = min(best[i + 1], here + char_bits)
+        for j in range(i + 3, min(n, i + longest) + 1):
+            for text, subs in spellings:
+                cost = words.get(text[i:j])
+                if cost is not None:
+                    bits = here + cost + subs[j] - subs[i] + _case_bits(password[i:j])
+                    best[j] = min(best[j], bits)
+            if j - i <= 10 and lower[i:j] in _KEYBOARD_RUNS:
+                best[j] = min(best[j], here + _KEYBOARD_BITS + math.log2(j - i))
+        if i + 4 <= n and password[i : i + 4].isdigit() and password[i : i + 2] in ("19", "20"):
+            best[i + 4] = min(best[i + 4], here + _YEAR_BITS)
+        for end, extra in ((repeat_end[i], 0), (seq_end[i], 1)):
+            if end - i >= 3:
+                bits = here + _class_bits(lower[i]) + extra
+                for j in range(i + 3, end + 1):  # any prefix of the run is a valid token too
+                    best[j] = min(best[j], bits + math.log2(j - i))
+    return best[n]
 
 
 def strength_label(bits: float) -> str:

@@ -90,3 +90,45 @@ def test_strength():
     assert g.estimate_entropy("") == 0
     assert g.strength_label(g.estimate_entropy("password")) == "Weak"
     assert g.estimate_entropy("aaaaaaaaaaaaaaaaaaaa") < g.estimate_entropy("correct-horse-battery-staple")
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "Password1!",
+        "Summer2024!",
+        "qwerty123456",
+        "iloveyou2024!",
+        "P@ssw0rd",
+        "abcdef123456",
+        "dragon1990",
+        "zzzzzzzzzzzzzzzz1A!",
+    ],
+)
+def test_common_patterns_are_weak(password):
+    assert g.strength_label(g.estimate_entropy(password)) == "Weak"
+
+
+def test_random_secrets_stay_strong():
+    assert g.estimate_entropy(g.generate_password(24).value) > 140
+    passphrase = g.generate_passphrase(6)
+    assert g.estimate_entropy(passphrase.value) >= 6 * 12
+
+
+def test_strength_patterns():
+    e = g.estimate_entropy
+    assert e("password") < e("pqzvmxkw")  # common password vs. random letters
+    assert e("P@ssw0rd") < 10  # substitutions are undone
+    assert e("aaaaaaaa") < 10 and e("abcdefgh") < 10 and e("87654321") < 10
+    assert e("asdfghjkl") < 12  # keyboard run
+    assert e("mypassword1987") < e("mypassword8317")  # a year is cheaper than random digits
+
+
+def test_strength_is_fast():
+    import time
+
+    pw = g.generate_password(128).value
+    g.estimate_entropy(pw)  # load the wordlists
+    start = time.perf_counter()
+    g.estimate_entropy(pw)
+    assert time.perf_counter() - start < 0.05
