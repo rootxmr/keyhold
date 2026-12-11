@@ -343,10 +343,10 @@ class VaultScreen(QWidget):
             row.add_action("Copy", lambda: self._copy_field("username"))
             layout.addWidget(row)
         if entry.password:
-            row = _DetailRow("Password", entry.password, secret=True)
-            reveal = row.add_action("Show", lambda: reveal.setText("Hide" if row.toggle_reveal() else "Show"))
-            row.add_action("Copy", lambda: self._copy_field("password"))
-            layout.addWidget(row)
+            pw_row = _DetailRow("Password", entry.password, secret=True)
+            reveal = pw_row.add_action("Show", lambda: reveal.setText("Hide" if pw_row.toggle_reveal() else "Show"))
+            pw_row.add_action("Copy", lambda: self._copy_field("password"))
+            layout.addWidget(pw_row)
         if entry.url:
             row = _DetailRow("Website", entry.url)
             row.add_action("Open", lambda: self._open_url(entry.url))

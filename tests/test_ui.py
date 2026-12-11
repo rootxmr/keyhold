@@ -1,0 +1,45 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
+
+from keyhold.ui.vault_screen import MASK, VaultScreen, _DetailRow  # noqa: E402
+from keyhold.ui.widgets import SecureClipboard  # noqa: E402
+from keyhold.vault import Entry, Vault  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def screen(qapp, tmp_path, fast_kdf):
+    vault = Vault.create(tmp_path / "ui.keyhold", "master pw", params=fast_kdf)
+    vault.add(Entry(title="Mail", username="me", password="hunter2", url="example.com"))
+    s = VaultScreen(SecureClipboard())
+    s.load(vault)
+    yield s
+    s.unload()
+    s.deleteLater()
+
+
+def _rows(screen) -> dict[str, _DetailRow]:
+    page = screen._detail_host.widget()
+    return {r._value: r for r in page.findChildren(_DetailRow)}
+
+
+def _button(screen, text: str) -> QPushButton:
+    page = screen._detail_host.widget()
+    return next(b for b in page.findChildren(QPushButton) if b.text() == text)
+
+
+def test_show_reveals_password_not_other_rows(screen):
+    _button(screen, "Show").click()
+    rows = _rows(screen)
+    assert rows["hunter2"]._text.text() == "hunter2"
+    assert rows["example.com"]._text.text() == "example.com"
+    _button(screen, "Hide").click()
+    assert rows["hunter2"]._text.text() == MASK
