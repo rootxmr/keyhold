@@ -157,8 +157,11 @@ class EntryDialog(QDialog):
 
     def _generate(self) -> None:
         dlg = GeneratorDialog(self._clipboard, self._clipboard_seconds, picker=True, parent=self)
-        if dlg.exec() == QDialog.Accepted and dlg.value:
-            self.password.setText(dlg.value)
+        try:
+            if dlg.exec() == QDialog.Accepted and dlg.value:
+                self.password.setText(dlg.value)
+        finally:
+            dlg.deleteLater()  # don't keep generated secrets around in a hidden dialog
 
     def _save(self) -> None:
         if not self.title.text().strip():
@@ -392,25 +395,35 @@ class VaultScreen(QWidget):
         QDesktopServices.openUrl(QUrl(url))
 
     def _open_generator(self) -> None:
-        GeneratorDialog(self._clipboard, self.clipboard_seconds, parent=self).exec()
+        dlg = GeneratorDialog(self._clipboard, self.clipboard_seconds, parent=self)
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
 
     def _new_entry(self) -> None:
         if self.vault is None:
             return
         dlg = EntryDialog(self._clipboard, self.clipboard_seconds, parent=self)
-        if dlg.exec() == QDialog.Accepted:
-            if self._save(lambda: self.vault.add(Entry(**dlg.values()))):
-                self._search.clear()
-                self._refresh(self.vault.entries[-1].id)
+        try:
+            if dlg.exec() == QDialog.Accepted:
+                if self._save(lambda: self.vault.add(Entry(**dlg.values()))):
+                    self._search.clear()
+                    self._refresh(self.vault.entries[-1].id)
+        finally:
+            dlg.deleteLater()
 
     def _edit_current(self) -> None:
         entry = self._current_entry()
         if entry is None:
             return
         dlg = EntryDialog(self._clipboard, self.clipboard_seconds, entry, parent=self)
-        if dlg.exec() == QDialog.Accepted:
-            if self._save(lambda: self.vault.update(entry.id, **dlg.values())):
-                self._refresh(entry.id)
+        try:
+            if dlg.exec() == QDialog.Accepted:
+                if self._save(lambda: self.vault.update(entry.id, **dlg.values())):
+                    self._refresh(entry.id)
+        finally:
+            dlg.deleteLater()
 
     def _delete_current(self) -> None:
         entry = self._current_entry()

@@ -3,9 +3,10 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
-from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QPushButton  # noqa: E402
 
-from keyhold.ui.vault_screen import MASK, VaultScreen, _DetailRow  # noqa: E402
+from keyhold.ui.vault_screen import MASK, EntryDialog, VaultScreen, _DetailRow  # noqa: E402
 from keyhold.ui.widgets import SecureClipboard  # noqa: E402
 from keyhold.vault import Entry, Vault  # noqa: E402
 
@@ -49,3 +50,10 @@ def test_unload_discards_detail_page(screen):
     assert screen._detail_host.widget() is not None
     screen.unload()
     assert screen._detail_host.widget() is None
+
+
+def test_entry_dialog_is_destroyed_after_closing(screen, monkeypatch):
+    monkeypatch.setattr(EntryDialog, "exec", lambda self: QDialog.Rejected)
+    screen._edit_current()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert screen.findChildren(EntryDialog) == []
