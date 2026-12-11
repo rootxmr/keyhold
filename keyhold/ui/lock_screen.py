@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLineEdit,
+    QMessageBox,
     QVBoxLayout,
     QWidget,
 )
@@ -33,6 +34,15 @@ def read_keyfile(path: str) -> bytes | None:
     if p.stat().st_size > MAX_KEYFILE_SIZE:
         raise ValueError("Key file is larger than 64 MiB")
     return p.read_bytes()
+
+
+def create_keyfile(path: str) -> None:
+    """Write 64 random bytes to a new key file, refusing to replace an existing one.
+
+    Overwriting a key file would make every vault that uses it impossible to open.
+    """
+    with open(path, "xb") as fh:
+        fh.write(secrets.token_bytes(64))
 
 
 class KeyFilePicker(QWidget):
@@ -74,10 +84,25 @@ class KeyFilePicker(QWidget):
             self._path.setText(path)
 
     def _create(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Save new key file", "keyhold.key")
-        if path:
-            Path(path).write_bytes(secrets.token_bytes(64))
-            self._path.setText(path)
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save new key file", "keyhold.key", options=QFileDialog.DontConfirmOverwrite
+        )
+        if not path:
+            return
+        try:
+            create_keyfile(path)
+        except FileExistsError:
+            QMessageBox.warning(
+                self,
+                "Key file exists",
+                "A file already exists there. Choose a new name; replacing an existing key file "
+                "would lock you out of any vault that uses it.",
+            )
+            return
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not create key file", str(exc))
+            return
+        self._path.setText(path)
 
 
 class UnlockScreen(QWidget):

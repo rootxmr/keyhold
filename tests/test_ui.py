@@ -6,6 +6,7 @@ import pytest  # noqa: E402
 from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QPushButton  # noqa: E402
 
+from keyhold.ui.lock_screen import create_keyfile, read_keyfile  # noqa: E402
 from keyhold.ui.vault_screen import MASK, EntryDialog, VaultScreen, _DetailRow  # noqa: E402
 from keyhold.ui.widgets import SecureClipboard  # noqa: E402
 from keyhold.vault import Entry, Vault  # noqa: E402
@@ -57,3 +58,13 @@ def test_entry_dialog_is_destroyed_after_closing(screen, monkeypatch):
     screen._edit_current()
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     assert screen.findChildren(EntryDialog) == []
+
+
+def test_create_keyfile_never_overwrites(tmp_path):
+    path = tmp_path / "k.key"
+    create_keyfile(str(path))
+    original = read_keyfile(str(path))
+    assert len(original) == 64
+    with pytest.raises(FileExistsError):
+        create_keyfile(str(path))
+    assert read_keyfile(str(path)) == original
