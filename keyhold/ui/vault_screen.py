@@ -274,6 +274,10 @@ class VaultScreen(QWidget):
         self._search.clear()
         self._list.clear()
         self._set_detail(None)
+        # Destroy the last detail page too: it holds the entry's plaintext values.
+        old = self._detail_host.takeWidget()
+        if old is not None:
+            old.deleteLater()
         self._status.setText("")
 
     def set_status(self, text: str) -> None:

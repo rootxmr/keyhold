@@ -43,3 +43,9 @@ def test_show_reveals_password_not_other_rows(screen):
     assert rows["example.com"]._text.text() == "example.com"
     _button(screen, "Hide").click()
     assert rows["hunter2"]._text.text() == MASK
+
+
+def test_unload_discards_detail_page(screen):
+    assert screen._detail_host.widget() is not None
+    screen.unload()
+    assert screen._detail_host.widget() is None
