@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The strength meter now recognises the 10,000 most common passwords,
+  dictionary words (including substitutions like `p@ssw0rd`), years, keyboard
+  runs, sequences and repeats. Passwords like `Password1!` and `Summer2024!`
+  were rated "Strong" and are now "Weak". It runs offline with no new
+  dependencies, in under a millisecond per keystroke.
+
 ### Fixed
 
 - "Show" on an entry's password now reveals the password; for entries with a

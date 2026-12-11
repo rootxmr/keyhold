@@ -130,8 +130,12 @@ change the vault is saved twice so the `.bak` is also under the new key.
   vault made earlier (backups, USB sticks). Those still open with the old
   password. Deleting files on SSDs and flash drives does not reliably erase
   them.
-- **Password strength meter.** The meter for passwords you type yourself is
-  a rough, character-pool estimate. It cannot detect dictionary words or
-  patterns. Generated secrets show their exact entropy.
+- **Password strength meter.** The meter for passwords you type yourself
+  looks for the 10,000 most common passwords, dictionary words (including
+  simple substitutions like `p@ssw0rd`), years, keyboard runs, sequences and
+  repeats, and charges a brute-force guess for everything else. It works
+  offline and cannot know about patterns outside those lists, such as names
+  or personal details, so treat it as a lower bar, not a guarantee.
+  Generated secrets show their exact entropy.
 - **No audit.** The code is small and readable, and the cryptography is
   delegated to libsodium, but Keyhold has not been professionally audited.
